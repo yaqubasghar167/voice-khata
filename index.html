@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14532d">
+<title>Voice Khata — آواز والا کھاتہ</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{font-family:system-ui,"Noto Nastaliq Urdu","Noto Naskh Arabic",sans-serif;color:#17221a;background:#f4f7f4}
+*{box-sizing:border-box}body{margin:0}header{background:#14532d;color:white;padding:18px 16px 20px;border-radius:0 0 22px 22px}
+h1{margin:0;font-size:25px}header p{margin:5px 0 0;color:#d9f5df;font-size:14px}
+main{max-width:720px;margin:auto;padding:14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.card,.panel{background:white;border:1px solid #e2e9e3;border-radius:16px;padding:14px;box-shadow:0 2px 8px #1231}
+.small{font-size:13px;color:#607064}.amount{font-size:25px;font-weight:750;margin-top:4px}
+.panel{margin-top:13px}.panel h2{font-size:18px;margin:0 0 10px}
+button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:#166534;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#e7f2e9;color:#14532d}button.danger{background:#fee2e2;color:#991b1b}
+button:disabled{opacity:.5}.mic{width:100%;padding:16px;font-size:18px;border-radius:15px}
+input,select{width:100%;padding:11px;border:1px solid #cbd8cd;border-radius:10px;background:white;margin:5px 0 10px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.muted{color:#657267;font-size:12px}
+.result{background:#f0f7f1;border-radius:12px;padding:11px;margin-top:9px;white-space:pre-wrap}
+.customer{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #edf1ed;gap:8px}
+.customer:last-child{border:0}.customer strong{display:block}.balance{font-weight:750;white-space:nowrap}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.actions button{font-size:13px;padding:8px 10px}
+.notice{background:#fff7df;border:1px solid #f3df9b;padding:10px;border-radius:12px;font-size:13px;line-height:1.6}
+#toast{position:fixed;bottom:16px;left:16px;right:16px;background:#16351f;color:white;padding:12px;border-radius:12px;display:none;text-align:center}
+ul{padding-right:20px} .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1>🎙️ وائس کھاتہ</h1>
+<p>بول کر حساب لکھیں، ہر گاہک کا الگ کھاتہ</p>
+</header>
+<main>
+<div class="stats">
+ <div class="card"><div class="small">کل بقایا ادھار</div><div class="amount" id="totalDue">0 روپے</div></div>
+ <div class="card"><div class="small">کل گاہک</div><div class="amount" id="customerCount">0</div></div>
+</div>
+
+<section class="panel">
+<h2>🎤 آواز سے لین دین درج کریں</h2>
+<button class="mic" id="micBtn">🎙️ بولنے کے لیے دبائیں</button>
+<div class="muted" style="margin-top:7px">مثال: "عبداللہ نے کینو دو سو اور امرود دو سو کے لیے"</div>
+<div id="heard" class="result hidden"></div>
+<div id="parsed" class="result hidden"></div>
+<div class="row" style="margin-top:9px">
+<button id="confirmBtn" class="hidden">کھاتے میں محفوظ کریں</button>
+<button id="cancelBtn" class="secondary hidden">منسوخ</button>
+</div>
+<div class="muted" id="voiceStatus" style="margin-top:8px">وائس کے لیے انٹرنیٹ اور Chrome کی اجازت درکار ہو سکتی ہے۔</div>
+</section>
+
+<section class="panel">
+<h2>✍️ دستی اندراج</h2>
+<label>گاہک کا نام</label><input id="manualName" placeholder="مثلاً عبداللہ">
+<label>رقم (روپے)</label><input id="manualAmount" type="number" min="1" inputmode="numeric" placeholder="مثلاً 400">
+<label>اندراج کی قسم</label>
+<select id="manualType"><option value="debt">ادھار دیا</option><option value="payment">رقم وصول کی</option></select>
+<label>تفصیل (اختیاری)</label><input id="manualNote" placeholder="مثلاً کینو اور امرود">
+<button id="manualSave">محفوظ کریں</button>
+</section>
+
+<section class="panel">
+<div class="row"><h2 style="margin:0">👥 گاہکوں کے کھاتے</h2><button class="secondary" id="exportBtn">بیک اپ</button></div>
+<input id="search" placeholder="گاہک تلاش کریں...">
+<div id="customers"></div>
+</section>
+
+<section class="panel hidden" id="detailPanel">
+<div class="row"><h2 id="detailTitle"></h2><button class="secondary" id="closeDetail">واپس</button></div>
+<div class="amount" id="detailBalance"></div>
+<div id="transactions"></div>
+</section>
+
+<section class="panel">
+<h2>ڈیٹا کی حفاظت</h2>
+<div class="notice">آپ کا ڈیٹا اسی موبائل کے براؤزر میں محفوظ ہوتا ہے۔ براؤزر کا ڈیٹا صاف کرنے یا موبائل بدلنے سے پہلے بیک اپ ضرور ڈاؤن لوڈ کریں۔ بیک اپ فائل محفوظ جگہ رکھیں۔</div>
+<div class="actions"><button class="secondary" id="importBtn">بیک اپ بحال کریں</button><input class="hidden" type="file" id="fileInput" accept="application/json"></div>
+</section>
+<p class="muted">Voice Khata MVP • ابتدائی آزمائشی ورژن • لین دین محفوظ کرنے سے پہلے رقم اور نام ضرور چیک کریں۔</p>
+</main>
+<div id="toast"></div>
+<script>
+const DBKEY='voiceKhataDataV1';
+let data=load(), pending=null, currentCustomer=null;
+function load(){try{return JSON.parse(localStorage.getItem(DBKEY))||{customers:[]}}catch(e){return {customers:[]}}}
+function save(){localStorage.setItem(DBKEY,JSON.stringify(data));render()}
+function money(n){return Number(n||0).toLocaleString('en-PK')+' روپے'}
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',2600)}
+function cleanName(s){return (s||'').trim().replace(/\s+/g,' ')}
+function getCustomer(name){let key=cleanName(name).toLocaleLowerCase();let c=data.customers.find(x=>x.name.toLocaleLowerCase()===key);if(!c){c={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),name:cleanName(name),transactions:[]};data.customers.push(c)}return c}
+function balance(c){return c.transactions.reduce((s,t)=>s+(t.type==='debt'?t.amount:-t.amount),0)}
+function addTransaction(name,amount,type,note){name=cleanName(name);amount=Number(amount);if(!name||!amount||amount<=0){toast('نام اور درست رقم درج کریں');return false}let c=getCustomer(name);c.transactions.push({date:new Date().toISOString(),amount,type,note:note||''});save();return true}
+function render(){
+ document.getElementById('totalDue').textContent=money(data.customers.reduce((s,c)=>s+balance(c),0));
+ document.getElementById('customerCount').textContent=data.customers.length;
+ let q=(document.getElementById('search').value||'').toLocaleLowerCase();
+ let list=data.customers.filter(c=>c.name.toLocaleLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'ur'));
+ document.getElementById('customers').innerHTML=list.length?list.map(c=>`<div class="customer"><div><strong>${esc(c.name)}</strong><span class="muted">${c.transactions.length} لین دین</span></div><div class="balance">${money(balance(c))}</div><button class="secondary" data-open="${c.id}">کھولیں</button></div>`).join(''):'<p class="muted">ابھی کوئی گاہک شامل نہیں۔</p>';
+ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>showDetail(b.dataset.open));
+ if(currentCustomer) showDetail(currentCustomer,false);
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showDetail(id,scroll=true){let c=data.customers.find(x=>x.id===id);if(!c)return;currentCustomer=id;document.getElementById('detailPanel').classList.remove('hidden');document.getElementById('detailTitle').textContent=c.name;document.getElementById('detailBalance').textContent=money(balance(c));document.getElementById('transactions').innerHTML=c.transactions.slice().reverse().map(t=>`<div class="customer"><div><strong>${esc(t.type==='debt'?'ادھار':'وصولی')} — ${esc(t.note||'تفصیل نہیں')}</strong><span class="muted">${new Date(t.date).toLocaleString('ur-PK')}</span></div><div class="balance">${t.type==='debt'?'+':'−'}${money(t.amount)}</div></div>`).join('');if(scroll)document.getElementById('detailPanel').scrollIntoView({behavior:'smooth'})}
+document.getElementById('closeDetail').onclick=()=>{currentCustomer=null;document.getElementById('detailPanel').classList.add('hidden')};
+document.getElementById('search').oninput=render;
+document.getElementById('manualSave').onclick=()=>{if(addTransaction(document.getElementById('manualName').value,document.getElementById('manualAmount').value,document.getElementById('manualType').value,document.getElementById('manualNote').value)){['manualName','manualAmount','manualNote'].forEach(id=>document.getElementById(id).value='');toast('لین دین محفوظ ہوگیا')}};
+function parseUrduNumber(s){
+ s=String(s).replace(/،/g,' ').trim();
+ const map={'صفر':0,'ایک':1,'اک':1,'دو':2,'تین':3,'چار':4,'پانچ':5,'چھ':6,'سات':7,'آٹھ':8,'اٹھ':8,'نو':9,'دس':10,'گیارہ':11,'بارہ':12,'تیرہ':13,'چودہ':14,'پندرہ':15,'سولہ':16,'سترہ':17,'اٹھارہ':18,'انیس':19,'بیس':20,'تیس':30,'چالیس':40,'پچاس':50,'ساٹھ':60,'ستر':70,'اسی':80,'نوے':90,'سو':100,'ایک سو':100,'دو سو':200,'تین سو':300,'چار سو':400,'پانچ سو':500,'چھ سو':600,'سات سو':700,'آٹھ سو':800,'نو سو':900,'ہزار':1000,'ایک ہزار':1000,'دو ہزار':2000,'پانچ ہزار':5000};
+ if(/^\d+$/.test(s))return Number(s);
+ if(map[s]!=null)return map[s];
+ let total=0, current=0, words=s.split(/\s+/);
+ for(let w of words){if(map[w]!=null){let v=map[w];if(v===100||v===1000){current=(current||1)*v;if(v===1000){total+=current;current=0}}else current+=v}else return null}
+ return total+current||null;
+}
+function parseVoice(text){
+ let raw=text.trim(), name='', type='debt', amount=null, note='';
+ // Identify a common Urdu speech pattern. User must review result before saving.
+ let payment=/(واپس|جمع|ادا|دے دیے|دے دیئے|ادا کیے|ادا کی)/.test(raw);
+ type=payment?'payment':'debt';
+ let m=raw.match(/^(.*?)\s*(?:نے|کی طرف سے)\s*(.*)$/);
+ if(m){name=m[1].replace(/^(آج|کل)\s*/,'').trim();note=m[2].trim()}
+ else {let p=raw.match(/^(.*?)\s+(?:کو|سے)\s+(.*)$/);if(p){name=p[1].trim();note=p[2].trim()}}
+ if(!name||!note)return null;
+ // Find explicit numeric amount or common Urdu amount phrases.
+ let digit=[...note.matchAll(/\\d{1,7}/g)];
+ if(digit.length){amount=digit.reduce((sum,m)=>sum+Number(m[0]),0)}
+ else {
+  // Add repeated Urdu amount phrases, e.g. "دو سو ... دو سو".
+  let phrases=['پانچ ہزار','دو ہزار','ایک ہزار','نو سو','آٹھ سو','سات سو','چھ سو','پانچ سو','چار سو','تین سو','دو سو','ایک سو','سو','نوے','اسی','ستر','ساٹھ','پچاس','چالیس','تیس','بیس','دس'];
+  let remaining=note, found=false, total=0;
+  for(let p of phrases){
+   let re=new RegExp(p,'g'), matches=remaining.match(re);
+   if(matches){total+=matches.length*parseUrduNumber(p);remaining=remaining.replace(re,' ');found=true}
+  }
+  if(found)amount=total;
+ }
+ if(!amount)return null;
+ return {name,amount,type,note};
+}
+const mic=document.getElementById('micBtn'), heard=document.getElementById('heard'), parsed=document.getElementById('parsed'), confirmBtn=document.getElementById('confirmBtn'), cancelBtn=document.getElementById('cancelBtn');
+let recognition=null;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){recognition=new SR();recognition.lang='ur-PK';recognition.continuous=false;recognition.interimResults=false;
+ recognition.onstart=()=>document.getElementById('voiceStatus').textContent='سن رہا ہوں... اب بولیں۔';
+ recognition.onresult=e=>{let t=e.results[0][0].transcript;heard.textContent='آپ نے کہا: '+t;heard.classList.remove('hidden');pending=parseVoice(t);if(pending){parsed.textContent=`نام: ${pending.name}\nرقم: ${money(pending.amount)}\nقسم: ${pending.type==='debt'?'ادھار':'وصولی'}\nتفصیل: ${pending.note}\n\nبراہِ کرم تصدیق کریں۔`;parsed.classList.remove('hidden');confirmBtn.classList.remove('hidden');cancelBtn.classList.remove('hidden')}else{parsed.textContent='بات پوری طرح سمجھ نہیں آئی۔ براہِ کرم دستی اندراج کریں یا دوبارہ واضح بولیں۔';parsed.classList.remove('hidden');confirmBtn.classList.add('hidden');cancelBtn.classList.remove('hidden')}};
+ recognition.onerror=e=>document.getElementById('voiceStatus').textContent='وائس مسئلہ: '+e.error+'۔ انٹرنیٹ/مائیک اجازت چیک کریں۔';
+ recognition.onend=()=>{mic.disabled=false;mic.textContent='🎙️ بولنے کے لیے دبائیں'};
+}else{mic.disabled=true;document.getElementById('voiceStatus').textContent='اس براؤزر میں وائس شناخت دستیاب نہیں۔ Android پر Chrome استعمال کریں۔'}
+mic.onclick=()=>{if(!recognition)return;try{mic.disabled=true;mic.textContent='سن رہا ہے...';recognition.start()}catch(e){mic.disabled=false;toast('وائس دوبارہ شروع کرنے سے پہلے چند لمحے انتظار کریں')}}
+confirmBtn.onclick=()=>{if(pending&&addTransaction(pending.name,pending.amount,pending.type,pending.note)){toast('وائس لین دین محفوظ ہوگیا');pending=null;[heard,parsed].forEach(x=>x.classList.add('hidden'));[confirmBtn,cancelBtn].forEach(x=>x.classList.add('hidden'))}};
+cancelBtn.onclick=()=>{pending=null;[heard,parsed].forEach(x=>x.classList.add('hidden'));[confirmBtn,cancelBtn].forEach(x=>x.classList.add('hidden'))};
+document.getElementById('exportBtn').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='voice-khata-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href);toast('بیک اپ تیار ہوگیا')};
+document.getElementById('importBtn').onclick=()=>document.getElementById('fileInput').click();
+document.getElementById('fileInput').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!Array.isArray(x.customers))throw 0;if(confirm('موجودہ ڈیٹا کی جگہ بیک اپ بحال کریں؟')){data=x;save();toast('بیک اپ بحال ہوگیا')}}catch(err){toast('یہ درست Voice Khata بیک اپ نہیں ہے')}};r.readAsText(f)};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>

@@ -1,0 +1,11 @@
+{
+  "name": "Voice Khata — آواز والا کھاتہ",
+  "short_name": "Voice Khata",
+  "lang": "ur-PK",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f7f4",
+  "theme_color": "#14532d",
+  "icons": []
+}
